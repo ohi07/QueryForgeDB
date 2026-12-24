@@ -1,0 +1,31 @@
+use queryforgedb::storage::MemoryStore;
+use std::io::{self, BufRead};
+
+fn main() -> io::Result<()> {
+    let mut db = MemoryStore::default();
+    for line in io::stdin().lock().lines() {
+        let line = line?;
+        let words: Vec<_> = line.split_whitespace().collect();
+        match words.as_slice() {
+            [] => continue,
+            ["put", key, value] => {
+                db.put(key.as_bytes(), value.as_bytes());
+                println!("OK");
+            }
+            ["get", key] => match db.get(key.as_bytes()) {
+                Some(value) => println!("{}", String::from_utf8_lossy(value)),
+                None => println!("(missing)"),
+            },
+            ["del", key] => println!("{}", db.delete(key.as_bytes()).is_some()),
+            ["scan"] => {
+                for (k, v) in db.scan() {
+                    let key = String::from_utf8_lossy(k);
+                    println!("{key} = {}", String::from_utf8_lossy(v));
+                }
+            }
+            ["quit"] => break,
+            _ => eprintln!("Use put KEY VALUE | get KEY | del KEY | scan | quit"),
+        }
+    }
+    Ok(())
+}

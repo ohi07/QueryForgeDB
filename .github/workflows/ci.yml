@@ -1,0 +1,16 @@
+name: Rust
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo test
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo fmt --check
+      - name: Check CLI output
+        run: |
+          printf 'put a one\nget a\ndel a\nget a\nquit\n' | cargo run --quiet > actual
+          printf 'OK\none\ntrue\n(missing)\n' | diff - actual
