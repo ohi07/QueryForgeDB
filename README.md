@@ -2,10 +2,12 @@
 
 A small relational database engine built in Rust, one subsystem at a time.
 
-**v0.1 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
+**v0.2 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
 
-The first milestone is an in-memory key-value store with an interactive shell.
-Data lasts for one process. Disk storage and SQL are planned.
+The shell supports ordered key-value storage and explicit disk snapshots.
+Use `save demo.qfdb` before quitting and `load demo.qfdb` in a new session.
+Loading replaces all live entries, including unsaved changes. A failed load leaves them intact.
+SQL is planned for v0.3.
 
 ## Try it
 
@@ -49,3 +51,23 @@ cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test
 ```
+
+## Snapshot format v1
+
+[Snapshot implementation](src/storage/snapshot.rs) · [Failure tests](tests/snapshot.rs)
+
+The header contains four ASCII bytes `QFDB`, version byte 01 and a little-endian u32 record count.
+Each record stores the key length, key bytes, value length and value bytes. Both lengths are little-endian u32.
+For example, one key x with value y encodes as follows.
+
+```text
+51 46 44 42 01  01 00 00 00  01 00 00 00 78  01 00 00 00 79
+```
+
+The reader and writer limit snapshots to 100,000 entries, 16 MiB per field and 64 MiB of combined key and value bytes.
+The shell accepts single-word paths. Use the Rust API for paths containing spaces.
+
+Save syncs a temporary file in the destination directory before replacing the target.
+On Windows an open destination may prevent replacement. On Unix the parent directory is not synced,
+so a power failure can lose the rename. Use one writer per file. There is no locking, checksum,
+automatic saving or transaction log. Structurally valid byte changes can go undetected.

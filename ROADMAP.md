@@ -1,6 +1,6 @@
 # QueryForgeDB roadmap
 
-v0.1 is in development. All later milestones are planned. Each row describes what must work before tagging that version.
+v0.1 storage and v0.2 snapshots are implemented. All later milestones are planned. Each row describes what must work before tagging that version.
 
 | Version | Implementation | Acceptance test |
 | --- | --- | --- |
@@ -15,12 +15,16 @@ v0.1 is in development. All later milestones are planned. Each row describes wha
 | 0.9 | Write-ahead log, commit sync, checkpoint and replay | Kill the process at write boundaries. Recover acknowledged commits, exclude incomplete transactions and replay twice safely. |
 | 1.0 | Criterion benchmarks, compatibility guide and release | Publish seeded point lookup, scan, join and commit results with hardware, data sizes, build flags and reproduction commands. |
 
-## Next pull request · disk snapshots
+## v0.2 snapshot design
 
 1. Add a snapshot module under `src/storage/`. Encode a magic header, version and record count followed by length-prefixed key and value bytes. Specify byte order and allocation limits.
 2. Stream the ordered scan into a temporary file in the destination directory. Sync before replacement and document platform-specific failure behavior.
 3. Decode into a fresh store. Reject duplicate keys, excessive lengths, partial reads and unexpected trailing bytes. Swap only after validation.
 4. Add round-trip and corruption tests using isolated temporary directories. Snapshot persistence alone does not guarantee transaction durability.
+
+## Next pull request · SQL tokenizer
+
+Track byte spans on identifiers, keywords, punctuation and literals. Test escaped quotes, Unicode strings and unterminated literals before building the parser.
 
 ## Planned query path
 
