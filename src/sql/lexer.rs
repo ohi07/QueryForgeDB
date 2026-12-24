@@ -18,9 +18,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token<'_>>, Error> {
         };
         match ch {
             c if c.is_whitespace() => continue,
-            'a'..='z' | 'A'..='Z' | '_' => {
-                while chars.next_if(|(_, c)| word(*c)).is_some() {}
-            }
+            'a'..='z' | 'A'..='Z' | '_' => while chars.next_if(|(_, c)| word(*c)).is_some() {},
             '0'..='9' => {
                 while chars.next_if(|(_, c)| c.is_ascii_digit()).is_some() {}
                 if chars.peek().is_some_and(|(_, c)| word(*c)) {

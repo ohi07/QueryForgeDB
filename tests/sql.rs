@@ -81,5 +81,8 @@ fn invalid_queries() {
     let sql = "SELECT * FROM t; DELETE FROM t";
     assert_eq!(parse(sql).unwrap_err().offset, 17);
     let deep = format!("DELETE FROM t WHERE {}1", "(".repeat(10000));
-    assert_eq!(parse(&deep).unwrap_err().message, "expression limit exceeded");
+    assert_eq!(
+        parse(&deep).unwrap_err().message,
+        "expression limit exceeded"
+    );
 }
