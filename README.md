@@ -2,12 +2,32 @@
 
 A small relational database engine built in Rust, one subsystem at a time.
 
-**v0.2 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
+**v0.3 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
 
 The shell supports ordered key-value storage and explicit disk snapshots.
 Use `save demo.qfdb` before quitting and `load demo.qfdb` in a new session.
 Loading replaces all live entries, including unsaved changes. A failed load leaves them intact.
-SQL is planned for v0.3.
+The `parse` command displays a SQL syntax tree. It never executes statements.
+
+## Inspect SQL
+
+Run `cargo run --quiet` and enter one line at a time.
+
+```text
+parse SELECT id, name FROM users WHERE age >= 18 AND active = 1;
+parse INSERT INTO users (id, name) VALUES (7, 'O''Brien');
+parse UPDATE users SET age = age + 1 WHERE id = 7;
+parse DELETE FROM users WHERE id = 7;
+```
+
+Use [sql::parse](src/sql.rs) for an owned statement or [sql::tokenize](src/sql/lexer.rs) for borrowed tokens.
+Error offsets count UTF-8 bytes from zero after the command prefix.
+ASCII identifiers fold to lowercase. Strings preserve Unicode and use doubled single quotes.
+Expressions support integer literals up to i64::MAX, NULL, parentheses, unary minus,
+multiplication and division, addition and subtraction, comparisons, AND and OR in descending precedence.
+Each statement permits 128 expression calls including operands and grouped expressions.
+SELECT accepts column names or a wildcard. INSERT accepts one row.
+Comments, joins, aliases, quoted identifiers, DDL and multiple statements are outside this subset.
 
 ## Try it
 

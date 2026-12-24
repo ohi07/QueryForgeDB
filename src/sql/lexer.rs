@@ -30,11 +30,7 @@ pub fn tokenize(input: &str) -> Result<Vec<Token<'_>>, Error> {
             '\'' => loop {
                 match chars.next() {
                     None => return Err(error("unterminated string")),
-                    Some((_, '\'')) => {
-                        if chars.next_if(|(_, c)| *c == '\'').is_none() {
-                            break;
-                        }
-                    }
+                    Some((_, '\'')) if chars.next_if(|(_, c)| *c == '\'').is_none() => break,
                     _ => {}
                 }
             },
