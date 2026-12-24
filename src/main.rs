@@ -23,8 +23,16 @@ fn main() -> io::Result<()> {
                     println!("{key} = {}", String::from_utf8_lossy(v));
                 }
             }
+            ["save", path] => match db.save(path) {
+                Ok(()) => println!("OK"),
+                Err(err) => eprintln!("save failed: {err}"),
+            },
+            ["load", path] => match db.load(path) {
+                Ok(()) => println!("OK"),
+                Err(err) => eprintln!("load failed: {err}"),
+            },
             ["quit"] => break,
-            _ => eprintln!("Use put KEY VALUE | get KEY | del KEY | scan | quit"),
+            _ => eprintln!("Commands: put, get, del, scan, save, load, quit"),
         }
     }
     Ok(())

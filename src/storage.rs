@@ -1,3 +1,5 @@
+mod snapshot;
+
 use std::collections::BTreeMap;
 
 /// Owned binary keys and values, ordered lexicographically by key.
