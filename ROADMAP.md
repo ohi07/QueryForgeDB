@@ -1,6 +1,6 @@
 # QueryForgeDB roadmap
 
-v0.1 storage and v0.2 snapshots are implemented. All later milestones are planned. Each row describes what must work before tagging that version.
+v0.1 storage, v0.2 snapshots and v0.3 SQL parsing are implemented. All later milestones are planned. Each row describes what must work before tagging that version.
 
 | Version | Implementation | Acceptance test |
 | --- | --- | --- |
@@ -22,9 +22,9 @@ v0.1 storage and v0.2 snapshots are implemented. All later milestones are planne
 3. Decode into a fresh store. Reject duplicate keys, excessive lengths, partial reads and unexpected trailing bytes. Swap only after validation.
 4. Add round-trip and corruption tests using isolated temporary directories. Snapshot persistence alone does not guarantee transaction durability.
 
-## Next pull request · SQL tokenizer
+## Next pull request · table catalog
 
-Track byte spans on identifiers, keywords, punctuation and literals. Test escaped quotes, Unicode strings and unterminated literals before building the parser.
+Parse CREATE TABLE, persist schemas and bind names to typed columns. Test duplicate tables, unknown columns and schema reload before connecting CRUD statements to storage.
 
 ## Planned query path
 

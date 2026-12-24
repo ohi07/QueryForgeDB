@@ -5,6 +5,13 @@ fn main() -> io::Result<()> {
     let mut db = MemoryStore::default();
     for line in io::stdin().lock().lines() {
         let line = line?;
+        if let Some(sql) = line.trim_start().strip_prefix("parse ") {
+            match queryforgedb::sql::parse(sql) {
+                Ok(ast) => println!("{ast:#?}"),
+                Err(e) => eprintln!("SQL byte {}: {}", e.offset, e.message),
+            }
+            continue;
+        }
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
             [] => continue,
@@ -32,7 +39,7 @@ fn main() -> io::Result<()> {
                 Err(err) => eprintln!("load failed: {err}"),
             },
             ["quit"] => break,
-            _ => eprintln!("Commands: put, get, del, scan, save, load, quit"),
+            _ => eprintln!("Commands: put, get, del, scan, save, load, parse, quit"),
         }
     }
     Ok(())

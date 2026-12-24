@@ -25,3 +25,12 @@ fn reopen_relative_snapshot_in_new_process() {
     assert_eq!(session(dir.path(), save), b"OK\nOK\n");
     assert_eq!(session(dir.path(), load), b"(missing)\nOK\nOhi\n");
 }
+
+#[test]
+fn parse_only_prints_syntax() {
+    let dir = tempfile::tempdir().unwrap();
+    let commands = b"put t keep\nparse DELETE FROM t;\nget t\nquit\n";
+    let output = String::from_utf8(session(dir.path(), commands)).unwrap();
+    assert!(output.contains("Delete {"));
+    assert!(output.ends_with("keep\n"));
+}

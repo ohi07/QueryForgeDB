@@ -1,6 +1,6 @@
 [package]
 name = "queryforgedb"
-version = "0.2.0-dev"
+version = "0.3.0-dev"
 edition = "2021"
 license = "MIT"
 description = "An educational database engine written in Rust"
