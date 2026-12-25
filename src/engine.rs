@@ -177,9 +177,15 @@ pub fn execute(db: &mut MemoryStore, sql: &str) -> Res<Output> {
     }
     let cols = &t.columns;
     match &stmt {
-        Select { filter: Some(e), .. }
-        | Update { filter: Some(e), .. }
-        | Delete { filter: Some(e), .. } => bind(cols, e)?,
+        Select {
+            filter: Some(e), ..
+        }
+        | Update {
+            filter: Some(e), ..
+        }
+        | Delete {
+            filter: Some(e), ..
+        } => bind(cols, e)?,
         _ => {}
     }
     let result = match stmt {
