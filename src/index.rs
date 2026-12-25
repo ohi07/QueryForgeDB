@@ -31,7 +31,9 @@ impl Page {
     }
 
     fn child(&self, key: i64) -> usize {
-        self.items().partition_point(|s| s.0 <= key).saturating_sub(1)
+        self.items()
+            .partition_point(|s| s.0 <= key)
+            .saturating_sub(1)
     }
 }
 
