@@ -1,6 +1,6 @@
 # QueryForgeDB roadmap
 
-v0.1 storage, v0.2 snapshots, v0.3 SQL parsing and v0.4 table CRUD are implemented. All later milestones are planned. Each row describes what must work before tagging that version.
+v0.1 storage, v0.2 snapshots, v0.3 SQL parsing, v0.4 table CRUD and v0.5 integer indexing are implemented. All later milestones are planned. Each row describes what must work before tagging that version.
 
 | Version | Implementation | Acceptance test |
 | --- | --- | --- |
@@ -22,9 +22,9 @@ v0.1 storage, v0.2 snapshots, v0.3 SQL parsing and v0.4 table CRUD are implement
 3. Decode into a fresh store. Reject duplicate keys, excessive lengths, partial reads and unexpected trailing bytes. Swap only after validation.
 4. Add round-trip and corruption tests using isolated temporary directories. Snapshot persistence alone does not guarantee transaction durability.
 
-## Next pull request · B+ tree indexing
+## Next pull request · query plans
 
-Start with fixed-size pages and integer keys. Compare point lookups and range scans against an ordered map. Exercise root splits, redistribution and merging with deliberately small pages before connecting the index to SQL.
+Expose the scan and integer index choices through EXPLAIN, separate logical operations from physical access methods and test that plans preserve results. The v0.5 index uses fixed-capacity memory pages. Persistent index pages and incremental maintenance across SQL writes remain future work.
 
 ## Planned query path
 

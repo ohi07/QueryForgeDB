@@ -7,11 +7,13 @@ use std::collections::BTreeMap;
 #[derive(Default)]
 pub struct MemoryStore {
     entries: BTreeMap<Vec<u8>, Vec<u8>>,
+    pub(crate) cache: Option<crate::engine::ReadCache>,
 }
 
 impl MemoryStore {
     /// Insert or replace an entry, returning the previous value.
     pub fn put(&mut self, key: &[u8], value: &[u8]) -> Option<Vec<u8>> {
+        self.cache = None;
         self.entries.insert(key.to_vec(), value.to_vec())
     }
 
@@ -20,6 +22,7 @@ impl MemoryStore {
     }
 
     pub fn delete(&mut self, key: &[u8]) -> Option<Vec<u8>> {
+        self.cache = None;
         self.entries.remove(key)
     }
 

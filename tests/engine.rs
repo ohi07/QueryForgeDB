@@ -64,3 +64,42 @@ fn null_logic_and_simultaneous_assignments() {
     assert_eq!(execute(&mut db, "DELETE FROM t"), Ok(Output::Affected(2)));
     assert!(execute(&mut db, "SELECT * FROM t WHERE missing=1").is_err());
 }
+
+#[test]
+fn indexed_predicates_match_scans_in_insertion_order() {
+    let mut db = MemoryStore::default();
+    execute(&mut db, "CREATE TABLE t (id INT PRIMARY KEY)").unwrap();
+    for i in 0..101 {
+        let k = (i * 37) % 101 - 50;
+        execute(&mut db, &format!("INSERT INTO t VALUES ({k})")).unwrap();
+    }
+    for op in ["=", "<", "<=", ">", ">="] {
+        for k in [-100, -50, -17, 0, 9, 50, 100] {
+            let indexed = format!("SELECT * FROM t WHERE id {op} {k}");
+            let scan = format!("SELECT * FROM t WHERE id+0 {op} {k}");
+            let expected = execute(&mut db, &scan).unwrap();
+            assert_eq!(execute(&mut db, &indexed).unwrap(), expected, "{indexed}");
+        }
+    }
+}
+
+#[test]
+fn cache_tracks_writes_and_snapshot_replacement() {
+    let mut db = fixture();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db");
+    db.save(&path).unwrap();
+    let query = "SELECT n FROM t WHERE id=1";
+    let original = execute(&mut db, query).unwrap();
+    execute(&mut db, "UPDATE t SET id=3 WHERE id=1").unwrap();
+    let empty = Output::Rows(vec!["n".into()], vec![]);
+    assert_eq!(execute(&mut db, query).unwrap(), empty);
+    execute(&mut db, "INSERT INTO t VALUES (1,'new',5)").unwrap();
+    assert_ne!(execute(&mut db, query).unwrap(), original);
+    execute(&mut db, "DELETE FROM t WHERE id=1").unwrap();
+    assert_eq!(execute(&mut db, query).unwrap(), empty);
+    db.load(path).unwrap();
+    assert_eq!(execute(&mut db, query).unwrap(), original);
+    db.delete(b"\xffsql/t");
+    assert!(execute(&mut db, query).is_err());
+}
