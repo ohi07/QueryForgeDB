@@ -12,6 +12,13 @@ fn main() -> io::Result<()> {
             }
             continue;
         }
+        if let Some(sql) = line.trim_start().strip_prefix("sql ") {
+            match queryforgedb::engine::execute(&mut db, sql) {
+                Ok(result) => println!("{result:?}"),
+                Err(e) => eprintln!("SQL error: {e}"),
+            }
+            continue;
+        }
         let words: Vec<_> = line.split_whitespace().collect();
         match words.as_slice() {
             [] => continue,
@@ -25,7 +32,7 @@ fn main() -> io::Result<()> {
             },
             ["del", key] => println!("{}", db.delete(key.as_bytes()).is_some()),
             ["scan"] => {
-                for (k, v) in db.scan() {
+                for (k, v) in db.scan().filter(|(k, _)| !k.starts_with(b"\xffsql/")) {
                     let key = String::from_utf8_lossy(k);
                     println!("{key} = {}", String::from_utf8_lossy(v));
                 }
@@ -39,7 +46,7 @@ fn main() -> io::Result<()> {
                 Err(err) => eprintln!("load failed: {err}"),
             },
             ["quit"] => break,
-            _ => eprintln!("Commands: put, get, del, scan, save, load, parse, quit"),
+            _ => eprintln!("Commands: put, get, del, scan, save, load, parse, sql, quit"),
         }
     }
     Ok(())

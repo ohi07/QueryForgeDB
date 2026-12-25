@@ -10,6 +10,10 @@ pub struct Error {
 
 #[derive(Debug, PartialEq)]
 pub enum Statement {
+    Create {
+        table: String,
+        columns: Vec<Column>,
+    },
     Select {
         columns: Vec<String>,
         table: String,
@@ -41,9 +45,22 @@ pub enum Expr {
     Binary(Box<Expr>, String, Box<Expr>),
 }
 
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Column {
+    pub name: String,
+    pub kind: Kind,
+    pub primary: bool,
+}
+
+#[derive(Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum Kind {
+    Integer,
+    Text,
+}
+
 const KEYWORDS: &[&str] = &[
     "SELECT", "FROM", "WHERE", "INSERT", "INTO", "VALUES", "UPDATE", "SET", "DELETE", "AND", "OR",
-    "NULL",
+    "NULL", "CREATE", "TABLE", "PRIMARY", "KEY",
 ];
 
 /// Parse exactly one statement with an optional final semicolon.
@@ -124,7 +141,32 @@ impl Parser<'_> {
     }
 
     fn statement(&mut self) -> Result<Statement, Error> {
-        if self.take("SELECT") {
+        if self.take("CREATE") {
+            self.expect("TABLE")?;
+            let table = self.name()?;
+            self.expect("(")?;
+            let columns = self.list(|p| {
+                let name = p.name()?;
+                let kind = if p.take("INTEGER") || p.take("INT") {
+                    Kind::Integer
+                } else if p.take("TEXT") {
+                    Kind::Text
+                } else {
+                    return Err(p.error("expected INTEGER or TEXT"));
+                };
+                let primary = p.take("PRIMARY");
+                if primary {
+                    p.expect("KEY")?;
+                }
+                Ok(Column {
+                    name,
+                    kind,
+                    primary,
+                })
+            })?;
+            self.expect(")")?;
+            Ok(Statement::Create { table, columns })
+        } else if self.take("SELECT") {
             let columns = if self.take("*") {
                 vec!["*".to_owned()]
             } else {
@@ -173,7 +215,7 @@ impl Parser<'_> {
             })
         } else {
             if !self.take("DELETE") {
-                return Err(self.error("expected SELECT, INSERT, UPDATE or DELETE"));
+                return Err(self.error("expected SQL statement"));
             }
             self.expect("FROM")?;
             Ok(Statement::Delete {
