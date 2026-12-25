@@ -2,7 +2,7 @@
 
 A small relational database engine built in Rust, one subsystem at a time.
 
-**v0.4 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
+**v0.5 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
 
 The shell supports ordered key-value storage and explicit disk snapshots.
 Use `save demo.qfdb` before quitting and `load demo.qfdb` in a new session.
@@ -29,10 +29,28 @@ The [executor](src/engine.rs) accepts INTEGER (INT) and TEXT columns with one op
 single-column primary key. Omitted fields become NULL. Primary keys must be unique and non-null.
 UPDATE evaluates each assignment against the original row. A failed statement leaves the stored table unchanged.
 
-This first implementation scans and decodes one entire table at a time. Each schema and its rows
+Writes decode and validate one entire table at a time. Each schema and its rows
 share one JSON value under a reserved binary key (hex FF followed by `sql/` and the table name).
 The 16 MiB snapshot field limit applies to each encoded table. The 64 MiB aggregate limit still
-applies when saving. There are no indexes, transactions or automatic saves yet.
+applies when saving. Transactions and automatic saves are planned.
+
+## Integer primary key index
+
+The first SELECT on a table decodes its rows and builds an in-memory [B+ tree](src/index.rs)
+for an integer primary key. The store caches one decoded table. Repeat a query on the same
+table to reuse the index. A write, deletion or successful snapshot load clears the cache.
+Snapshots store the rows and schema. The tree is rebuilt on demand.
+
+```text
+sql SELECT name FROM users WHERE id = 7;
+sql SELECT id FROM users WHERE id >= 3;
+```
+
+The indexed path accepts a primary key on the left and an integer literal on the right
+with `=`, `<`, `<=`, `>` or `>=`. Range queries follow linked leaf pages and sort row positions
+to preserve scan order. Broad ranges can cost more than a scan. Compound predicates,
+text keys and expressions such as `id + 0 = 7` use a full scan. No speedup is claimed
+for the initial decode or for writes.
 
 ## Inspect SQL
 
@@ -85,7 +103,7 @@ The last lookup prints `(missing)`.
 - [Library](src/lib.rs) exposes [MemoryStore](src/storage.rs). It owns binary keys and values, but reads and scans borrow slices to avoid copying.
 - [Storage tests](tests/storage.rs) cover replacement, deletion, missing keys and byte ordering.
 
-The standard library's BTreeMap provides the initial ordered store. Its scan results will serve as a reference when testing the custom B+ tree in v0.5.
+The ordered byte store uses BTreeMap. [Index tests](tests/index.rs) compare the custom B+ tree with a separate BTreeMap under mixed mutations.
 
 ## Contributing
 

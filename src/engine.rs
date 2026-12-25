@@ -1,4 +1,5 @@
 //! Single-table SQL execution over the snapshot store.
+use crate::index::BPlusTree;
 use crate::sql::{parse, Column, Expr, Kind, Statement};
 use crate::storage::MemoryStore;
 use serde::{Deserialize, Serialize};
@@ -150,6 +151,96 @@ fn targets(cols: &[Column], names: &[String]) -> Res<Vec<usize>> {
     Ok(result)
 }
 
+/// One derived read cache per store. Snapshots contain only authoritative rows.
+pub(crate) struct ReadCache {
+    key: Vec<u8>,
+    table: Table,
+    primary: Option<(String, BPlusTree)>,
+}
+
+impl ReadCache {
+    fn build(key: Vec<u8>, table: Table) -> Self {
+        let primary = table
+            .columns
+            .iter()
+            .position(|c| c.primary && c.kind == Kind::Integer)
+            .map(|i| {
+                let mut tree = BPlusTree::default();
+                for (id, row) in table.rows.iter().enumerate() {
+                    if let Integer(k) = row[i] {
+                        tree.insert(k, id);
+                    }
+                }
+                (table.columns[i].name.clone(), tree)
+            });
+        Self {
+            key,
+            table,
+            primary,
+        }
+    }
+
+    // Keep compound predicates on the scan path to preserve evaluation errors.
+    fn candidates(&self, filter: &Option<Expr>) -> Option<Vec<usize>> {
+        let (name, tree) = self.primary.as_ref()?;
+        let Expr::Binary(a, op, b) = filter.as_ref()? else {
+            return None;
+        };
+        let Expr::Column(column) = a.as_ref() else {
+            return None;
+        };
+        if column != name {
+            return None;
+        }
+        let k = match b.as_ref() {
+            Expr::Integer(n) => *n,
+            Expr::Negate(v) => match v.as_ref() {
+                Expr::Integer(n) => n.checked_neg()?,
+                _ => return None,
+            },
+            _ => return None,
+        };
+        let pairs = match op.as_str() {
+            "=" => return Some(tree.get(k).into_iter().collect()),
+            "<" | "<=" => tree.range(i64::MIN, k),
+            ">" | ">=" => tree.range(k, i64::MAX),
+            _ => return None,
+        };
+        // Restore scan order. Strict bounds are checked by the original filter.
+        let mut ids: Vec<_> = pairs.into_iter().map(|(_, id)| id).collect();
+        ids.sort_unstable();
+        Some(ids)
+    }
+
+    fn select(&self, mut columns: Vec<String>, filter: Option<Expr>) -> Res<Output> {
+        let cols = &self.table.columns;
+        if let Some(expr) = &filter {
+            bind(cols, expr)?;
+        }
+        if columns[0] == "*" {
+            columns = cols.iter().map(|c| c.name.clone()).collect();
+        }
+        let ids = targets(cols, &columns)?;
+        let mut rows = Vec::new();
+        let mut visit = |row: &[Value]| -> Res<()> {
+            if matches_filter(cols, row, &filter)? {
+                rows.push(ids.iter().map(|&i| row[i].clone()).collect());
+            }
+            Ok(())
+        };
+        if let Some(candidates) = self.candidates(&filter) {
+            for id in candidates {
+                visit(&self.table.rows[id])?;
+            }
+        } else {
+            for row in &self.table.rows {
+                visit(row)?;
+            }
+        }
+        Ok(Output::Rows(columns, rows))
+    }
+}
+
 /// Decode a private table copy. Publish only after all affected rows validate.
 pub fn execute(db: &mut MemoryStore, sql: &str) -> Res<Output> {
     use Statement::*;
@@ -162,6 +253,21 @@ pub fn execute(db: &mut MemoryStore, sql: &str) -> Res<Output> {
         | Delete { table, .. } => table,
     };
     let key = [b"\xffsql/".as_slice(), name.as_bytes()].concat();
+    if let Select {
+        columns, filter, ..
+    } = stmt
+    {
+        if let Some(cache) = db.cache.as_ref().filter(|cache| cache.key == key) {
+            return cache.select(columns, filter);
+        }
+        let bytes = db.get(&key).ok_or("unknown table")?;
+        let table = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+        validate(&table)?;
+        let cache = ReadCache::build(key, table);
+        let result = cache.select(columns, filter);
+        db.cache = Some(cache);
+        return result;
+    }
     let stored = db.get(&key);
     let mut t: Table = match stored {
         Some(_) if matches!(stmt, Create { .. }) => return Err("table exists".into()),
@@ -177,10 +283,7 @@ pub fn execute(db: &mut MemoryStore, sql: &str) -> Res<Output> {
     }
     let cols = &t.columns;
     match &stmt {
-        Select {
-            filter: Some(e), ..
-        }
-        | Update {
+        Update {
             filter: Some(e), ..
         }
         | Delete {
@@ -211,23 +314,7 @@ pub fn execute(db: &mut MemoryStore, sql: &str) -> Res<Output> {
             t.rows.push(row);
             Output::Affected(1)
         }
-        Select {
-            mut columns,
-            filter,
-            ..
-        } => {
-            if columns[0] == "*" {
-                columns = cols.iter().map(|c| c.name.clone()).collect();
-            }
-            let ids = targets(cols, &columns)?;
-            let mut rows = Vec::new();
-            for row in &t.rows {
-                if matches_filter(cols, row, &filter)? {
-                    rows.push(ids.iter().map(|&i| row[i].clone()).collect());
-                }
-            }
-            return Ok(Output::Rows(columns, rows));
-        }
+        Select { .. } => unreachable!("handled by read cache"),
         Update {
             assignments,
             filter,
