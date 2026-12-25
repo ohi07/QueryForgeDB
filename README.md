@@ -2,12 +2,37 @@
 
 A small relational database engine built in Rust, one subsystem at a time.
 
-**v0.3 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
+**v0.4 development** · [Roadmap](ROADMAP.md) · [MIT license](LICENSE)
 
 The shell supports ordered key-value storage and explicit disk snapshots.
 Use `save demo.qfdb` before quitting and `load demo.qfdb` in a new session.
 Loading replaces all live entries, including unsaved changes. A failed load leaves them intact.
 The `parse` command displays a SQL syntax tree. It never executes statements.
+
+## Run SQL
+
+Start `cargo run --quiet` and enter one command per line.
+
+```text
+sql CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, age INT);
+sql INSERT INTO users VALUES (7, 'O''Brien', 21);
+sql UPDATE users SET age = age + 1 WHERE id = 7;
+sql SELECT name, age FROM users WHERE age >= 18;
+save users.qfdb
+sql DELETE FROM users WHERE id = 7;
+load users.qfdb
+sql SELECT * FROM users;
+```
+
+Loading the snapshot restores the deleted row with age 22. Save explicitly before quitting.
+The [executor](src/engine.rs) accepts INTEGER (INT) and TEXT columns with one optional
+single-column primary key. Omitted fields become NULL. Primary keys must be unique and non-null.
+UPDATE evaluates each assignment against the original row. A failed statement leaves the stored table unchanged.
+
+This first implementation scans and decodes one entire table at a time. Each schema and its rows
+share one JSON value under a reserved binary key (hex FF followed by `sql/` and the table name).
+The 16 MiB snapshot field limit applies to each encoded table. The 64 MiB aggregate limit still
+applies when saving. There are no indexes, transactions or automatic saves yet.
 
 ## Inspect SQL
 
@@ -27,7 +52,7 @@ Expressions support integer literals up to i64::MAX, NULL, parentheses, unary mi
 multiplication and division, addition and subtraction, comparisons, AND and OR in descending precedence.
 Each statement permits 128 expression calls including operands and grouped expressions.
 SELECT accepts column names or a wildcard. INSERT accepts one row.
-Comments, joins, aliases, quoted identifiers, DDL and multiple statements are outside this subset.
+Comments, joins, aliases, quoted identifiers, schema changes other than CREATE TABLE and multiple statements are outside this subset.
 
 ## Try it
 

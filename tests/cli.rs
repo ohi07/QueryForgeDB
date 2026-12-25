@@ -34,3 +34,12 @@ fn parse_only_prints_syntax() {
     assert!(output.contains("Delete {"));
     assert!(output.ends_with("keep\n"));
 }
+
+#[test]
+fn sql_survives_a_new_shell() {
+    let dir = tempfile::tempdir().unwrap();
+    let create = b"sql CREATE TABLE t (id INT)\nsql INSERT INTO t VALUES (7)\nsave s\n";
+    session(dir.path(), create);
+    let bytes = session(dir.path(), b"load s\nsql SELECT * FROM t\n");
+    assert!(String::from_utf8(bytes).unwrap().contains("Integer(7)"));
+}
